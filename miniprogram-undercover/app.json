@@ -1,0 +1,23 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/rules/rules",
+    "pages/setup/setup",
+    "pages/deal/deal",
+    "pages/describe/describe",
+    "pages/vote/vote",
+    "pages/result/result",
+    "pages/gameover/gameover"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#16131f",
+    "navigationBarTitleText": "谁是卧底",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#16131f",
+    "backgroundColorTop": "#16131f",
+    "backgroundColorBottom": "#16131f",
+    "backgroundTextStyle": "light"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

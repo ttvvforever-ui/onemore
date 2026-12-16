@@ -1,0 +1,35 @@
+.step {
+  display: flex;
+  margin-top: 28rpx;
+  padding: 24rpx;
+  border-radius: 24rpx;
+  background: #241e30;
+}
+
+.step-no {
+  width: 56rpx;
+  height: 56rpx;
+  margin-right: 20rpx;
+  border-radius: 50%;
+  background: #e8b86d;
+  color: #1a1225;
+  font-size: 28rpx;
+  font-weight: 700;
+  line-height: 56rpx;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.step-main {
+  flex: 1;
+}
+
+.step-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  margin-bottom: 6rpx;
+}
+
+.rule-note {
+  margin-top: 28rpx;
+}

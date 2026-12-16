@@ -1,0 +1,63 @@
+.alive {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 20rpx;
+}
+
+.alive-chip {
+  display: flex;
+  align-items: center;
+  margin-right: 12rpx;
+  margin-bottom: 12rpx;
+  padding: 8rpx 16rpx 8rpx 12rpx;
+  border-radius: 999rpx;
+  background: #241e30;
+  font-size: 24rpx;
+}
+
+.hand-label {
+  margin-top: 28rpx;
+}
+
+.card-note {
+  margin-top: 8rpx;
+}
+
+.section-title {
+  margin-top: 32rpx;
+  margin-bottom: 12rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.quote {
+  margin-top: 12rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 18rpx;
+  background: #241e30;
+}
+
+.quote-name {
+  font-weight: 700;
+}
+
+.quote-text {
+  margin-top: 8rpx;
+  color: #f7f1e6;
+}
+
+.editor {
+  width: 100%;
+  height: 180rpx;
+  margin-top: 8rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 20rpx;
+  background: #241e30;
+  color: #f7f1e6;
+  font-size: 32rpx;
+}
+
+.count {
+  margin-top: 8rpx;
+  text-align: right;
+}

@@ -1,0 +1,32 @@
+<view class="page" wx:if="{{ready}}">
+  <view class="dots">
+    <view
+      wx:for="{{dots}}"
+      wx:key="id"
+      class="progress {{item.on ? 'progress-on' : ''}} {{item.now ? 'progress-now' : ''}}"
+    ></view>
+  </view>
+  <view class="kicker">发词 {{index + 1}} / {{total}}</view>
+
+  <block wx:if="{{phase === 'handoff'}}">
+    <view class="muted hand-label">把手机交给</view>
+    <view class="who">{{name}}</view>
+    <view class="card">
+      <view class="row">
+        <view class="dot" style="background: {{color}};"></view>
+        <view>其他人请看向别处。</view>
+      </view>
+      <view class="muted card-note">只有 {{name}} 能看到接下来的词。</view>
+    </view>
+    <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onReveal" aria-role="button">我是{{name}}，查看词语</view>
+  </block>
+
+  <block wx:if="{{phase === 'word'}}">
+    <view class="muted hand-label">{{name}} 的词语</view>
+    <view class="card word-card">
+      <view class="secret">{{word}}</view>
+      <view class="muted word-note">记住它。不要念出来，也不要截图。</view>
+    </view>
+    <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onHideWord" aria-role="button">{{last ? '我记住了，开始描述' : '我记住了，交给下一位'}}</view>
+  </block>
+</view>

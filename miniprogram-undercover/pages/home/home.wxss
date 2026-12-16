@@ -1,0 +1,36 @@
+.pair {
+  display: flex;
+  margin-top: 40rpx;
+}
+
+.pair-card {
+  flex: 1;
+  margin-right: 16rpx;
+  padding: 28rpx 24rpx;
+  border-radius: 24rpx;
+  background: #241e30;
+  border: 2rpx solid rgba(142, 224, 200, 0.2);
+}
+
+.pair-card:last-child {
+  margin-right: 0;
+}
+
+.pair-card-uc {
+  border-color: rgba(232, 93, 76, 0.45);
+}
+
+.pair-word {
+  margin-top: 12rpx;
+  font-size: 48rpx;
+  font-weight: 700;
+}
+
+.pair-note {
+  margin-top: 16rpx;
+}
+
+.foot {
+  margin-top: 36rpx;
+  text-align: center;
+}

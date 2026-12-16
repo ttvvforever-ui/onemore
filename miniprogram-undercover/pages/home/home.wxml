@@ -1,0 +1,22 @@
+<view class="page">
+  <view class="kicker">聚会游戏 · 3 到 6 人</view>
+  <view class="h1">谁是卧底</view>
+  <view class="lead">一台手机轮流传递。每人一个词，找出那个不一样的人。</view>
+
+  <view class="pair">
+    <view class="pair-card">
+      <view class="kicker">平民举例</view>
+      <view class="pair-word">牛奶</view>
+    </view>
+    <view class="pair-card pair-card-uc">
+      <view class="kicker">卧底举例</view>
+      <view class="pair-word">豆浆</view>
+    </view>
+  </view>
+  <view class="muted pair-note">这只是例子。开局后会换一组新词。</view>
+
+  <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onStart" aria-role="button">开始游戏</view>
+  <view class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onRules" aria-role="button">规则说明</view>
+
+  <view class="muted foot">不用联网。词语只留在这台手机上。</view>
+</view>

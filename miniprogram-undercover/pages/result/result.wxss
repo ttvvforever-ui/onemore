@@ -1,0 +1,58 @@
+.hand-label {
+  margin-top: 28rpx;
+}
+
+.who-row {
+  align-items: flex-end;
+}
+
+.dot-lg {
+  width: 28rpx;
+  height: 28rpx;
+  margin-bottom: 22rpx;
+}
+
+.result-lead {
+  margin-top: 20rpx;
+}
+
+.tie-title {
+  margin-top: 28rpx;
+}
+
+.section-title {
+  margin-top: 40rpx;
+  margin-bottom: 4rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #b7adc4;
+}
+
+.tally {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  padding: 22rpx 24rpx;
+  border-radius: 18rpx;
+  background: #241e30;
+}
+
+.tally-out {
+  border: 2rpx solid rgba(232, 93, 76, 0.7);
+}
+
+.tally-main {
+  flex: 1;
+}
+
+.tally-name {
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.tally-votes {
+  margin-left: 16rpx;
+  color: #e8b86d;
+  font-weight: 700;
+}

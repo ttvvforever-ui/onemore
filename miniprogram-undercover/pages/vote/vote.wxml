@@ -1,0 +1,58 @@
+<view class="page" wx:if="{{ready}}">
+  <view class="kicker">第 {{round}} 轮 · 投票 {{step}} / {{total}}</view>
+
+  <view class="alive">
+    <view class="alive-chip" wx:for="{{alive}}" wx:key="id">
+      <view class="dot" style="background: {{item.color}};"></view>
+      <text>{{item.name}}</text>
+    </view>
+  </view>
+
+  <block wx:if="{{phase === 'handoff'}}">
+    <view class="banner" wx:if="{{isRevote}}">平票再投。只在刚才并列的人里选。如果还是平票，这轮就没人出局。</view>
+    <view class="muted hand-label">把手机交给</view>
+    <view class="who">{{name}}</view>
+    <view class="card">请 {{name}} 独自投票。不能投自己。</view>
+    <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onReadyVote" aria-role="button">我是{{name}}，去投票</view>
+  </block>
+
+  <block wx:if="{{phase === 'pick'}}">
+    <view class="banner" wx:if="{{isRevote}}">请只投这些并列的人。再平票就没有人出局。</view>
+    <view class="muted hand-label">{{name}} 投票</view>
+    <view class="h2">投出最可疑的人</view>
+    <view class="choice" wx:for="{{candidates}}" wx:key="id" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="onPick" hover-class="choice-hover" aria-role="button">
+      <view class="dot" style="background: {{item.color}};"></view>
+      <text>{{item.name}}</text>
+    </view>
+
+    <block wx:if="{{descriptions.length}}">
+      <view class="section-title">本轮描述</view>
+      <view class="quote" wx:for="{{descriptions}}" wx:key="id">
+        <view class="quote-name">{{item.name}}</view>
+        <view class="quote-text">{{item.spoken ? '口头描述' : item.text}}</view>
+      </view>
+    </block>
+  </block>
+
+  <block wx:if="{{phase === 'confirm'}}">
+    <view class="muted hand-label">确认投票</view>
+    <view class="who">{{targetName}}</view>
+    <view class="card">确定把票投给 {{targetName}}？交给下一位之前，别人看不到你的选择。</view>
+    <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onConfirmPick" aria-role="button">确定投给{{targetName}}</view>
+    <view class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onCancelPick" aria-role="button">重新选择</view>
+  </block>
+
+  <block wx:if="{{phase === 'tied'}}">
+    <view class="muted hand-label">第 {{round}} 轮</view>
+    <view class="h2">平票了</view>
+    <view class="lead">{{leaderNames}} 票数相同。再投一次，仍然平票就没人出局。</view>
+    <view class="tally" wx:for="{{tally}}" wx:key="id">
+      <view class="row tally-main">
+        <view class="dot" style="background: {{item.color}};"></view>
+        <text class="tally-name">{{item.name}}</text>
+      </view>
+      <text class="tally-votes">{{item.votes}} 票</text>
+    </view>
+    <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onRevote" aria-role="button">再投一次</view>
+  </block>
+</view>

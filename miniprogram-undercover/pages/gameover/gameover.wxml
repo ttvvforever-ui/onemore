@@ -1,0 +1,34 @@
+<view class="page" wx:if="{{ready}}">
+  <view class="kicker">共 {{round}} 轮</view>
+  <view class="h1 {{winner === 'undercover' ? 'title-uc' : 'title-civil'}}">{{title}}</view>
+  <view class="lead">{{reason}}</view>
+
+  <view class="pair">
+    <view class="pair-card">
+      <view class="kicker">平民的词</view>
+      <view class="pair-word">{{civilianWord}}</view>
+    </view>
+    <view class="pair-card pair-card-uc">
+      <view class="kicker">卧底的词</view>
+      <view class="pair-word">{{undercoverWord}}</view>
+    </view>
+  </view>
+
+  <view class="section-title">身份公布</view>
+  <view class="person {{item.role === 'undercover' ? 'person-uc' : ''}}" wx:for="{{players}}" wx:key="id">
+    <view class="row">
+      <view class="dot" style="background: {{item.color}};"></view>
+      <view>
+        <view class="person-name">{{item.name}}</view>
+        <view class="muted">{{item.status}}</view>
+      </view>
+    </view>
+    <view class="person-meta">
+      <view class="person-role">{{item.roleLabel}}</view>
+      <view class="person-word">{{item.word}}</view>
+    </view>
+  </view>
+
+  <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onAgain" aria-role="button">再来一局</view>
+  <view class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onHome" aria-role="button">回首页</view>
+</view>
