@@ -1,22 +1,36 @@
 <view class="page">
-  <view class="kicker">聚会游戏 · 3 到 6 人</view>
+  <view class="kicker">每人一台手机 · 3 到 6 人</view>
   <view class="h1">谁是卧底</view>
-  <view class="lead">一台手机轮流传递。每人一个词，找出那个不一样的人。</view>
+  <view class="lead">房主创建房间，其他人输入房间号。词语只出现在你自己的手机上。</view>
 
-  <view class="pair">
-    <view class="pair-card">
-      <view class="kicker">平民举例</view>
-      <view class="pair-word">牛奶</view>
-    </view>
-    <view class="pair-card pair-card-uc">
-      <view class="kicker">卧底举例</view>
-      <view class="pair-word">豆浆</view>
-    </view>
+  <view class="server {{online ? 'server-on' : ''}}">
+    <view class="server-label">{{online ? '已连上服务器' : '还没连上服务器'}}</view>
+    <view class="server-url">{{server}}</view>
   </view>
-  <view class="muted pair-note">这只是例子。开局后会换一组新词。</view>
 
-  <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onStart" aria-role="button">开始游戏</view>
+  <view class="section-title">你的昵称</view>
+  <input
+    class="field"
+    value="{{name}}"
+    maxlength="8"
+    placeholder="不填就用玩家1"
+    placeholder-class="ph"
+    bindinput="onName"
+  />
+
+  <view class="btn btn-primary" hover-class="btn-hover" hover-stay-time="80" bindtap="onCreate" aria-role="button">创建房间</view>
+
+  <view class="section-title">加入朋友的房间</view>
+  <input
+    class="field code-field"
+    value="{{code}}"
+    maxlength="4"
+    placeholder="4 位房间号"
+    placeholder-class="ph"
+    bindinput="onCode"
+  />
+  <view class="btn btn-soft" hover-class="btn-hover" hover-stay-time="80" bindtap="onJoin" aria-role="button">加入房间</view>
+
+  <view wx:if="{{sessionCode}}" class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onResume" aria-role="button">回到房间 {{sessionCode}}</view>
   <view class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onRules" aria-role="button">规则说明</view>
-
-  <view class="muted foot">不用联网。词语只留在这台手机上。</view>
 </view>

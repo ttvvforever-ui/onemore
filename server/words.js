@@ -1,6 +1,5 @@
 'use strict'
 
-// Similar-but-different pairs. Which side is the civilian word is chosen per game.
 const PAIRS = [
   ['牛奶', '豆浆'],
   ['橙子', '橘子'],
@@ -46,8 +45,7 @@ function randIndex(rand, size) {
 function pickPair(rng) {
   const rand = typeof rng === 'function' ? rng : Math.random
   const pair = PAIRS[randIndex(rand, PAIRS.length)]
-  const flip = rand() < 0.5
-  if (flip) {
+  if (rand() < 0.5) {
     return { civilian: pair[0], undercover: pair[1] }
   }
   return { civilian: pair[1], undercover: pair[0] }

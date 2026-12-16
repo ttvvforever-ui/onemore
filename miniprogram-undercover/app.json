@@ -1,14 +1,12 @@
 {
   "pages": [
     "pages/home/home",
-    "pages/rules/rules",
-    "pages/setup/setup",
-    "pages/deal/deal",
-    "pages/describe/describe",
-    "pages/vote/vote",
-    "pages/result/result",
-    "pages/gameover/gameover"
+    "pages/room/room",
+    "pages/rules/rules"
   ],
+  "networkTimeout": {
+    "request": 30000
+  },
   "window": {
     "navigationBarBackgroundColor": "#16131f",
     "navigationBarTitleText": "谁是卧底",

@@ -1,7 +1,7 @@
 <view class="page">
-  <view class="kicker">一局大概几分钟</view>
+  <view class="kicker">每人一台手机</view>
   <view class="h2">怎么玩</view>
-  <view class="lead">谁是卧底是传递手机就能玩的聚会游戏。</view>
+  <view class="lead">谁是卧底。房主发房间号，大家各自加入。</view>
 
   <block wx:for="{{steps}}" wx:key="title">
     <view class="step">
@@ -13,6 +13,6 @@
     </view>
   </block>
 
-  <view class="muted rule-note">中途关掉小程序，这一局就会丢掉。没有白板。</view>
-  <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onStart" aria-role="button">开始游戏</view>
+  <view class="muted rule-note">没有白板。关掉小程序后，可以用同一个房间号回到刚才的房间。</view>
+  <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onStart" aria-role="button">返回</view>
 </view>

@@ -2,12 +2,15 @@
 
 const assert = require('assert')
 const fs = require('fs')
+const http = require('http')
 const path = require('path')
 const { execFileSync } = require('child_process')
 
-const root = path.join(__dirname, '..', 'miniprogram-undercover')
-const game = require(path.join(root, 'utils', 'game'))
-const words = require(path.join(root, 'utils', 'words'))
+const root = path.join(__dirname, '..')
+const mini = path.join(root, 'miniprogram-undercover')
+const { PAIRS } = require(path.join(root, 'server', 'words'))
+const { createStore } = require(path.join(root, 'server', 'rules'))
+const { listen } = require(path.join(root, 'server', 'index'))
 
 function rng(values) {
   let i = 0
@@ -18,395 +21,382 @@ function rng(values) {
   }
 }
 
-function isKnownPair(a, b) {
-  return words.PAIRS.some((pair) => {
-    return (pair[0] === a && pair[1] === b) || (pair[0] === b && pair[1] === a)
-  })
+function partner(word) {
+  for (let i = 0; i < PAIRS.length; i += 1) {
+    if (PAIRS[i][0] === word) return PAIRS[i][1]
+    if (PAIRS[i][1] === word) return PAIRS[i][0]
+  }
+  return ''
 }
 
-function speakAll(line) {
+function openTable(names, rolls) {
+  const store = createStore()
+  const made = store.create(names[0])
+  assert.strictEqual(made.ok, true)
+  const code = made.state.code
+  const seats = [{ token: made.token, state: made.state }]
+  for (let i = 1; i < names.length; i += 1) {
+    const joined = store.join(code, names[i])
+    assert.strictEqual(joined.ok, true, joined.error)
+    seats.push({ token: joined.token, state: joined.state })
+  }
+  const started = store.start(code, seats[0].token, rng(rolls || [0, 0, 0]))
+  assert.strictEqual(started.ok, true, started.error)
+  return { store, code, seats, started }
+}
+
+function seatState(table, index) {
+  return table.store.snapshot(table.code, table.seats[index].token).state
+}
+
+function speakAll(table, text) {
   let guard = 0
-  let done = false
-  while (!done) {
-    const res = game.submitDescription(line)
-    done = res.done
+  while (seatState(table, 0).phase === 'describe' && guard < 8) {
+    const states = table.seats.map((seat, index) => seatState(table, index))
+    const up = states.findIndex((state) => state.describe.youAreUp)
+    assert.ok(up >= 0, 'nobody is up')
+    const res = table.store.describe(table.code, table.seats[up].token, text)
+    assert.strictEqual(res.ok, true, res.error)
     guard += 1
-    assert.ok(guard <= 8, 'describe loop')
   }
 }
 
-function voteRound(choiceFn) {
-  if (game.getVoteState().total === 0) game.beginVoting(false)
-  const snap = game.getVoteState()
-  assert.ok(snap.voter, 'voter missing')
-  const target = choiceFn(snap)
-  const res = game.castVote(target)
-  assert.strictEqual(res.error, '', 'bad vote ' + snap.voter.id + ' -> ' + target)
-  if (!res.done) return voteRound(choiceFn)
-  return game.resolveVotes()
-}
-
-function fresh(names, rolls) {
-  game.resetGame()
-  game.startGame(names, rng(rolls))
-  game.markDealt()
+function voteAll(table, choiceFn) {
+  const pending = table.seats.map((seat, index) => index)
+  let guard = 0
+  while (guard < 8) {
+    const sample = seatState(table, 0)
+    if (sample.phase !== 'vote') return sample
+    let progressed = false
+    for (let i = 0; i < pending.length; i += 1) {
+      const state = seatState(table, pending[i])
+      if (state.phase !== 'vote' || state.vote.youVoted || !state.you.alive) continue
+      const target = choiceFn(state)
+      const res = table.store.vote(table.code, table.seats[pending[i]].token, target)
+      assert.strictEqual(res.ok, true, res.error)
+      progressed = true
+    }
+    assert.ok(progressed, 'vote stuck')
+    guard += 1
+  }
+  throw new Error('vote loop')
 }
 
 function testWords() {
-  assert.ok(words.PAIRS.length >= 20, 'need at least 20 pairs, got ' + words.PAIRS.length)
+  assert.ok(PAIRS.length >= 20)
   const seen = Object.create(null)
-  words.PAIRS.forEach((pair) => {
-    assert.strictEqual(pair.length, 2)
-    assert.ok(pair[0] && pair[1])
+  PAIRS.forEach((pair) => {
     assert.notStrictEqual(pair[0], pair[1])
-    assert.ok(pair[0].indexOf('白板') < 0 && pair[1].indexOf('白板') < 0)
+    assert.ok(pair[0].indexOf(pair[1]) < 0)
+    assert.ok(pair[1].indexOf(pair[0]) < 0)
     const key = pair.slice().sort().join('|')
-    assert.ok(!seen[key], 'duplicate pair ' + key)
+    assert.ok(!seen[key])
     seen[key] = true
   })
 }
 
-function testDeal() {
-  fresh(['甲', '乙', '丙'], [0, 0, 0])
-  const roster = game.getRoster()
-  assert.strictEqual(roster[0].role, 'undercover')
-  assert.strictEqual(roster[0].word, '豆浆')
-  assert.strictEqual(roster[1].word, '牛奶')
-  assert.strictEqual(roster[2].word, '牛奶')
-  assert.strictEqual(roster.filter((p) => p.role === 'undercover').length, 1)
-
-  const briefs = JSON.stringify(game.getBriefs())
-  assert.ok(briefs.indexOf('牛奶') < 0)
-  assert.ok(briefs.indexOf('豆浆') < 0)
-  assert.ok(briefs.indexOf('undercover') < 0)
-
-  const mine = game.getDealBrief(0)
-  assert.strictEqual(mine.word, '豆浆')
-  assert.strictEqual(mine.name, '甲')
-  assert.strictEqual(game.getDealBrief(1).word, '牛奶')
-  assert.strictEqual(game.getDealBrief(9), null)
-
-  const described = JSON.stringify(game.getDescribeState())
-  assert.ok(described.indexOf('牛奶') < 0)
-  assert.ok(described.indexOf('豆浆') < 0)
+function assertPrivate(state) {
+  const other = partner(state.you.word)
+  const raw = JSON.stringify(state)
+  assert.ok(other)
+  assert.ok(raw.indexOf(other) < 0, 'leaked ' + other)
+  assert.ok(raw.indexOf('"role":"undercover"') < 0)
+  assert.ok(raw.indexOf('"role":"civilian"') < 0)
 }
 
-function testNamesAndCounts() {
-  game.resetGame()
-  assert.throws(() => game.startGame(['a', 'b']))
-  assert.strictEqual(game.isStarted(), false)
-  assert.throws(() => game.startGame(['a', 'b', 'c', 'd', 'e', 'f', 'g']))
-  assert.throws(() => game.startGame('abc'))
+function testPrivacyAndWins() {
+  const two = createStore()
+  const host = two.create('甲')
+  two.join(host.state.code, '乙')
+  const denied = two.start(host.state.code, host.token)
+  assert.strictEqual(denied.ok, false)
 
-  fresh(['  小明  ', '', '小明', '   ', 'abcdefghij'], [0, 0.9, 0])
-  const names = game.getReplaySetup().names
-  assert.deepStrictEqual(names, ['小明', '玩家2', '小明2', '玩家4', 'abcdefgh'])
-  const roster = game.getRoster()
-  assert.strictEqual(roster.filter((p) => p.role === 'undercover').length, 1)
-  const civilianWord = roster.find((p) => p.role === 'civilian').word
-  roster.filter((p) => p.role === 'civilian').forEach((p) => {
-    assert.strictEqual(p.word, civilianWord)
-  })
-  const undercover = roster.find((p) => p.role === 'undercover')
-  assert.notStrictEqual(undercover.word, civilianWord)
-  assert.ok(isKnownPair(civilianWord, undercover.word))
+  const table = openTable(['甲', '乙', '丙'], [0, 0, 0])
+  const hostView = seatState(table, 0)
+  const otherView = seatState(table, 1)
+  assert.strictEqual(hostView.you.word, '豆浆')
+  assert.strictEqual(otherView.you.word, '牛奶')
+  assert.notStrictEqual(hostView.you.word, otherView.you.word)
+  assertPrivate(hostView)
+  assertPrivate(otherView)
+  assert.strictEqual(table.store.start(table.code, table.seats[1].token).ok, false)
+
+  const self = table.store.vote(table.code, table.seats[0].token, table.seats[0].state.you.id)
+  assert.strictEqual(self.ok, false)
+
+  speakAll(table, '')
+  let done = voteAll(table, (state) => (state.you.id === 'p1' ? 'p2' : 'p1'))
+  assert.strictEqual(done.phase, 'result')
+  assert.strictEqual(done.result.role, 'undercover')
+  assert.strictEqual(done.result.winner, 'civilian')
+  assert.ok(JSON.stringify(seatState(table, 1)).indexOf('豆浆') < 0)
+  const next = table.store.continueGame(table.code, table.seats[0].token)
+  assert.strictEqual(next.state.phase, 'gameover')
+  assert.strictEqual(next.state.gameover.civilianWord, '牛奶')
+  assert.strictEqual(next.state.gameover.undercoverWord, '豆浆')
+  assert.strictEqual(table.store.continueGame(table.code, table.seats[1].token).ok, false)
+
+  const again = table.store.again(table.code, table.seats[0].token)
+  assert.strictEqual(again.state.phase, 'lobby')
+  assert.strictEqual(again.state.you.word, '')
+  assert.ok(JSON.stringify(again.state).indexOf('豆浆') < 0)
+  assert.ok(JSON.stringify(again.state).indexOf('牛奶') < 0)
+
+  const under = openTable(['甲', '乙', '丙'], [0, 0, 0])
+  speakAll(under, '圆的')
+  done = voteAll(under, (state) => (state.you.id === 'p2' ? 'p3' : 'p2'))
+  assert.strictEqual(done.result.role, 'civilian')
+  assert.strictEqual(done.result.winner, 'undercover')
+  assert.strictEqual(under.store.continueGame(under.code, under.seats[0].token).state.phase, 'gameover')
+
+  const four = openTable(['甲', '乙', '丙', '丁'], [0, 0, 0])
+  speakAll(four, '第一轮')
+  done = voteAll(four, (state) => (state.you.id === 'p2' ? 'p3' : 'p2'))
+  assert.strictEqual(done.result.winner, '')
+  assert.strictEqual(four.store.continueGame(four.code, four.seats[0].token).state.phase, 'describe')
+  assert.strictEqual(seatState(four, 0).round, 2)
 }
 
-function testTableSizes() {
-  ;[3, 4, 5, 6].forEach((count) => {
-    const names = []
-    for (let i = 0; i < count; i += 1) names.push('玩家' + (i + 1))
-    fresh(names, [0.2, 0.8, 0.99])
-    const roster = game.getRoster()
-    assert.strictEqual(roster.length, count)
-    assert.strictEqual(roster.filter((p) => p.role === 'undercover').length, 1)
-  })
-
-  const six = []
-  for (let i = 0; i < 6; i += 1) six.push('P' + (i + 1))
-  fresh(six, [0, 0, 0.9])
-  const roster = game.getRoster()
-  assert.strictEqual(roster[5].id, 'p6')
-  assert.strictEqual(roster[5].role, 'undercover')
-  assert.strictEqual(roster.filter((p) => p.role === 'undercover').length, 1)
-}
-
-function testCivilianWinAndUndercoverWin() {
-  fresh(['甲', '乙', '丙'], [0, 0, 0])
-  speakAll('')
-  const state = game.getDescribeState()
-  assert.strictEqual(state.previous[0].spoken, true)
-  assert.strictEqual(state.previous[0].text, '')
-  assert.strictEqual(state.done, true)
-
-  let result = voteRound((snap) => (snap.voter.id === 'p1' ? 'p2' : 'p1'))
-  assert.strictEqual(result.type, 'eliminate')
-  assert.strictEqual(result.player.id, 'p1')
-  assert.strictEqual(result.player.role, 'undercover')
-  assert.strictEqual(result.winner, 'civilian')
-  assert.ok(!Object.prototype.hasOwnProperty.call(result.player, 'word'))
-  assert.ok(JSON.stringify(result).indexOf('牛奶') < 0)
-  assert.ok(JSON.stringify(result).indexOf('豆浆') < 0)
-  assert.strictEqual(game.beginNextRound(), false)
-  const over = game.getGameOver()
-  assert.strictEqual(over.winner, 'civilian')
-  assert.strictEqual(over.civilianWord, '牛奶')
-  assert.strictEqual(over.undercoverWord, '豆浆')
-
-  fresh(['甲', '乙', '丙'], [0, 0, 0])
-  speakAll('一个词')
-  result = voteRound((snap) => (snap.voter.id === 'p2' ? 'p3' : 'p2'))
-  assert.strictEqual(result.player.id, 'p2')
-  assert.strictEqual(result.player.role, 'civilian')
-  assert.strictEqual(result.winner, 'undercover')
-  assert.strictEqual(game.getRoster().filter((p) => p.alive).length, 2)
-  assert.strictEqual(game.beginNextRound(), false)
-}
-
-function testContinueThenUndercoverWin() {
-  fresh(['甲', '乙', '丙', '丁'], [0, 0, 0])
-  speakAll('第一轮')
-  let result = voteRound((snap) => (snap.voter.id === 'p2' ? 'p3' : 'p2'))
-  assert.strictEqual(result.type, 'eliminate')
-  assert.strictEqual(result.player.role, 'civilian')
-  assert.strictEqual(result.winner, null)
-  assert.strictEqual(game.getRoster().filter((p) => p.alive).length, 3)
-  assert.strictEqual(game.beginNextRound(), true)
-  assert.strictEqual(game.getDescribeState().round, 2)
-
-  speakAll('第二轮')
-  result = voteRound((snap) => {
-    if (snap.voter.id === 'p3') return 'p4'
-    return 'p3'
-  })
-  assert.strictEqual(result.player.id, 'p3')
-  assert.strictEqual(result.winner, 'undercover')
-}
-
-function testTieThenRevoteThenNobody() {
-  fresh(['甲', '乙', '丙'], [0, 0, 0])
-  const first = game.submitDescription('  热的饮料  ')
-  assert.strictEqual(first.done, false)
-  assert.strictEqual(game.getDescribeState().previous[0].spoken, false)
-  assert.strictEqual(game.getDescribeState().previous[0].text, '热的饮料')
-  speakAll('')
-
-  game.beginVoting(false)
-  const voterId = game.getVoteState().voter.id
-  const invalid = game.castVote(voterId)
-  assert.strictEqual(invalid.error, 'invalid')
-  assert.strictEqual(game.getVoteState().step, 1)
-  assert.strictEqual(voterId, 'p1')
-
-  let result = voteRound((snap) => {
-    if (snap.voter.id === 'p1') return 'p2'
-    if (snap.voter.id === 'p2') return 'p3'
+function testTieRevote() {
+  const table = openTable(['甲', '乙', '丙'], [0, 0, 0])
+  const first = table.store.describe(table.code, table.seats[0].token, '  热的饮料  ')
+  assert.strictEqual(first.state.describe.previous[0].text, '热的饮料')
+  speakAll(table, '')
+  const early = table.store.vote(table.code, table.seats[0].token, 'p1')
+  assert.strictEqual(early.ok, false)
+  let done = voteAll(table, (state) => {
+    if (state.you.id === 'p1') return 'p2'
+    if (state.you.id === 'p2') return 'p3'
     return 'p1'
   })
-  assert.strictEqual(result.type, 'revote')
-  assert.strictEqual(result.leaders.length, 3)
-  assert.strictEqual(game.getRoster().every((p) => p.alive), true)
-
-  game.beginVoting(true, result.leaders.map((item) => item.id))
-  const restricted = game.getVoteState()
-  assert.strictEqual(restricted.isRevote, true)
-  assert.ok(restricted.candidates.every((c) => c.id !== restricted.voter.id))
-
-  result = voteRound((snap) => {
-    if (snap.voter.id === 'p1') return 'p2'
-    if (snap.voter.id === 'p2') return 'p3'
+  assert.strictEqual(done.phase, 'revote_wait')
+  table.seats.forEach((seat, index) => assert.strictEqual(seatState(table, index).players.every((p) => p.alive), true))
+  const again = table.store.revote(table.code, table.seats[2].token)
+  assert.strictEqual(again.state.phase, 'vote')
+  assert.strictEqual(again.state.vote.isRevote, true)
+  const restricted = seatState(table, 0)
+  assert.ok(restricted.vote.candidates.every((item) => item.id !== 'p1'))
+  done = voteAll(table, (state) => {
+    if (state.you.id === 'p1') return 'p2'
+    if (state.you.id === 'p2') return 'p3'
     return 'p1'
   })
-  assert.strictEqual(result.type, 'tie')
-  assert.strictEqual(result.winner, null)
-  assert.strictEqual(game.getRoster().every((p) => p.alive), true)
-  assert.strictEqual(game.beginNextRound(), true)
-  assert.strictEqual(game.getDescribeState().round, 2)
-  assert.strictEqual(game.getDescribeState().player.id, 'p2')
+  assert.strictEqual(done.phase, 'result')
+  assert.strictEqual(done.result.type, 'tie')
+  assert.strictEqual(table.store.continueGame(table.code, table.seats[0].token).state.describe.currentId, 'p2')
 }
 
-function testRevoteBreaksTieAndRotates() {
-  fresh(['甲', '乙', '丙', '丁'], [0, 0, 0])
-  speakAll('描述')
-  let result = voteRound((snap) => {
-    if (snap.voter.id === 'p1') return 'p2'
-    if (snap.voter.id === 'p2') return 'p3'
-    if (snap.voter.id === 'p3') return 'p2'
+function testRevoteCandidates() {
+  const table = openTable(['甲', '乙', '丙', '丁'], [0, 0, 0])
+  speakAll(table, '描述')
+  const done = voteAll(table, (state) => {
+    if (state.you.id === 'p1') return 'p2'
+    if (state.you.id === 'p2') return 'p3'
+    if (state.you.id === 'p3') return 'p2'
     return 'p3'
   })
-  assert.strictEqual(result.type, 'revote')
-  const leaderIds = result.leaders.map((item) => item.id).sort()
-  assert.deepStrictEqual(leaderIds, ['p2', 'p3'])
+  assert.strictEqual(done.phase, 'revote_wait')
+  table.store.revote(table.code, table.seats[0].token)
+  assert.deepStrictEqual(seatState(table, 1).vote.candidates.map((item) => item.id), ['p3'])
+  assert.deepStrictEqual(seatState(table, 0).vote.candidates.map((item) => item.id).sort(), ['p2', 'p3'])
+  const result = voteAll(table, (state) => (state.vote.candidates.some((item) => item.id === 'p2') ? 'p2' : state.vote.candidates[0].id))
+  assert.strictEqual(result.result.name, '乙')
+  assert.strictEqual(result.result.winner, '')
+  const next = table.store.continueGame(table.code, table.seats[0].token)
+  assert.strictEqual(next.state.describe.currentId, 'p3')
+}
 
-  game.beginVoting(true, result.leaders.map((item) => item.id))
-  const turns = []
-  let guard = 0
-  while (!game.getVoteState().done && guard < 8) {
-    const snap = game.getVoteState()
-    turns.push({
-      voter: snap.voter.id,
-      candidates: snap.candidates.map((c) => c.id).sort()
+function testNamesAndSkip() {
+  const store = createStore()
+  const host = store.create('  小明  ')
+  store.join(host.state.code, '')
+  store.join(host.state.code, '小明')
+  const started = store.start(host.state.code, host.token, rng([0, 0.9, 0]))
+  assert.deepStrictEqual(started.state.players.map((item) => item.name), ['小明', '玩家2', '小明2'])
+  const room = store._rooms.get(host.state.code)
+  room.players[0].lastSeen = Date.now() - 60000
+  const skipped = store.skipDescribe(host.state.code, store.snapshot(host.state.code, host.token).token)
+  // host is the current describer and is offline; the second player skips them
+  const second = room.players[1].token
+  const skip = store.skipDescribe(host.state.code, second)
+  assert.strictEqual(skip.ok, true, skip.error)
+  assert.strictEqual(skip.state.describe.previous[0].text, '掉线未描述')
+  assert.strictEqual(skipped.ok, false)
+}
+
+function post(port, pathName, body, token) {
+  const data = JSON.stringify(body || {})
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1',
+      port,
+      path: pathName,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(data),
+        'X-Token': token || ''
+      }
+    }, (res) => {
+      let raw = ''
+      res.on('data', (chunk) => { raw += chunk })
+      res.on('end', () => {
+        const parsed = raw ? JSON.parse(raw) : {}
+        if (res.statusCode >= 400) reject(parsed)
+        else resolve(parsed)
+      })
     })
-    const voted = game.castVote(snap.candidates[0].id)
-    guard += 1
-    if (voted.done) break
-  }
-  assert.deepStrictEqual(turns[0], { voter: 'p1', candidates: ['p2', 'p3'] })
-  assert.deepStrictEqual(turns[1], { voter: 'p2', candidates: ['p3'] })
-  assert.deepStrictEqual(turns[2], { voter: 'p3', candidates: ['p2'] })
-  assert.deepStrictEqual(turns[3], { voter: 'p4', candidates: ['p2', 'p3'] })
-
-  game.resetGame()
-  fresh(['甲', '乙', '丙', '丁'], [0, 0, 0])
-  speakAll('描述')
-  result = voteRound((snap) => {
-    if (snap.voter.id === 'p1') return 'p2'
-    if (snap.voter.id === 'p2') return 'p3'
-    if (snap.voter.id === 'p3') return 'p2'
-    return 'p3'
+    req.write(data)
+    req.end()
   })
-  game.beginVoting(true, result.leaders.map((item) => item.id))
-  result = voteRound((snap) => (snap.candidates.some((c) => c.id === 'p2') ? 'p2' : snap.candidates[0].id))
-  assert.strictEqual(result.type, 'eliminate')
-  assert.strictEqual(result.player.id, 'p2')
-  assert.strictEqual(result.wasRevote, true)
-  assert.strictEqual(result.winner, null)
-  assert.strictEqual(game.beginNextRound(), true)
-  assert.strictEqual(game.getDescribeState().player.id, 'p3')
-  assert.deepStrictEqual(game.getDescribeState().alive.map((p) => p.id), ['p1', 'p3', 'p4'])
 }
 
-function testRandomTables() {
-  for (let n = 0; n < 40; n += 1) {
-    const count = 3 + (n % 4)
-    const names = []
-    for (let i = 0; i < count; i += 1) names.push('玩家' + (i + 1))
-    game.resetGame()
-    game.startGame(names)
-    const roster = game.getRoster()
-    const undercover = roster.filter((p) => p.role === 'undercover')
-    const civilians = roster.filter((p) => p.role === 'civilian')
-    assert.strictEqual(undercover.length, 1)
-    assert.strictEqual(civilians.length, count - 1)
-    civilians.forEach((p) => assert.strictEqual(p.word, civilians[0].word))
-    assert.notStrictEqual(undercover[0].word, civilians[0].word)
-    assert.ok(isKnownPair(civilians[0].word, undercover[0].word))
-  }
+function poll(port, code, token, since) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1',
+      port,
+      path: '/api/poll?code=' + code + '&since=' + since,
+      method: 'GET',
+      headers: { 'X-Token': token }
+    }, (res) => {
+      let raw = ''
+      res.on('data', (chunk) => { raw += chunk })
+      res.on('end', () => {
+        const parsed = raw ? JSON.parse(raw) : {}
+        if (res.statusCode >= 400) reject(parsed)
+        else resolve(parsed)
+      })
+    })
+    req.end()
+  })
 }
 
-function testSixPlayerCivilianWin() {
-  const names = ['一', '二', '三', '四', '五', '六']
-  fresh(names, [0, 0, 0.9])
-  assert.strictEqual(game.getRoster()[5].role, 'undercover')
-  speakAll('说')
-  const result = voteRound((snap) => (snap.voter.id === 'p6' ? 'p1' : 'p6'))
-  assert.strictEqual(result.player.id, 'p6')
-  assert.strictEqual(result.player.role, 'undercover')
-  assert.strictEqual(result.winner, 'civilian')
-  assert.strictEqual(game.beginNextRound(), false)
-}
+async function testHttp() {
+  const server = await listen(0, '127.0.0.1')
+  const port = server.address().port
+  try {
+    const health = await new Promise((resolve) => {
+      http.get('http://127.0.0.1:' + port + '/api/health', (res) => {
+        let raw = ''
+        res.on('data', (chunk) => { raw += chunk })
+        res.on('end', () => resolve(JSON.parse(raw)))
+      })
+    })
+    assert.strictEqual(health.ok, true)
 
-function checkWxml(file, src) {
-  const cleaned = src.replace(/<!--[\s\S]*?-->/g, '')
-  const tags = cleaned.match(/<\/?[a-zA-Z][\w-]*[^>]*>/g) || []
-  const stack = []
-  tags.forEach((raw) => {
-    const self = /\/>$/.test(raw)
-    const closing = raw.charAt(1) === '/'
-    const name = raw.replace(/^<\/?/, '').split(/[\s/>]/)[0]
-    if (self) return
-    if (closing) {
-      const top = stack.pop()
-      assert.strictEqual(top, name, file + ' expected ' + top + ' but closed ' + name)
-      return
+    const host = await post(port, '/api/rooms', { name: '甲' })
+    const code = host.state.code
+    const second = await post(port, '/api/join', { code, name: '乙' })
+    await assert.rejects(post(port, '/api/start', { code }, host.token))
+    const third = await post(port, '/api/join', { code, name: '丙' })
+    const started = await post(port, '/api/start', { code }, host.token)
+    assert.strictEqual(started.state.phase, 'describe')
+    ;[started.state, (await post(port, '/api/resume', { code }, second.token)).state, (await post(port, '/api/resume', { code }, third.token)).state].forEach(assertPrivate)
+
+    const waiting = poll(port, code, second.token, started.state.version)
+    const described = await post(port, '/api/describe', { code, text: '圆的' }, host.token)
+    const pushed = await Promise.race([
+      waiting,
+      new Promise((resolve, reject) => setTimeout(() => reject(new Error('poll timed out')), 3000))
+    ])
+    assert.ok(pushed.state.version > started.state.version)
+    assert.strictEqual(pushed.state.describe.previous[0].text, '圆的')
+    assert.strictEqual(described.state.describe.previous[0].text, '圆的')
+    assertPrivate(pushed.state)
+
+    const players = [
+      { token: host.token },
+      { token: second.token },
+      { token: third.token }
+    ]
+    let guard = 0
+    while (guard < 6) {
+      const views = []
+      for (let i = 0; i < players.length; i += 1) {
+        views.push((await post(port, '/api/resume', { code }, players[i].token)).state)
+      }
+      if (views[0].phase !== 'describe') break
+      const up = views.findIndex((state) => state.describe.youAreUp)
+      await post(port, '/api/describe', { code, text: '继续' }, players[up].token)
+      guard += 1
     }
-    stack.push(name)
-  })
-  assert.deepStrictEqual(stack, [], file + ' unclosed ' + stack.join(','))
+    const voting = (await post(port, '/api/resume', { code }, host.token)).state
+    assert.strictEqual(voting.phase, 'vote')
+    for (let i = 0; i < players.length; i += 1) {
+      const view = (await post(port, '/api/resume', { code }, players[i].token)).state
+      const target = view.you.id === 'p1' ? 'p2' : 'p1'
+      await post(port, '/api/vote', { code, targetId: target }, players[i].token)
+    }
+    const result = (await post(port, '/api/resume', { code }, second.token)).state
+    assert.strictEqual(result.phase, 'result')
+    assert.strictEqual(result.result.name, '甲')
+    assert.strictEqual(result.result.winner, result.result.role === 'undercover' ? 'civilian' : 'undercover')
+    assert.ok(JSON.stringify(result).indexOf(partner(result.you.word)) < 0)
+    const over = await post(port, '/api/continue', { code }, host.token)
+    assert.strictEqual(over.state.phase, 'gameover')
+    assert.ok(over.state.gameover.civilianWord)
+    assert.ok(over.state.gameover.undercoverWord)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
 }
 
 function testProjectShape() {
-  const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'))
-  const project = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8'))
-  JSON.parse(fs.readFileSync(path.join(root, 'sitemap.json'), 'utf8'))
+  const app = JSON.parse(fs.readFileSync(path.join(mini, 'app.json'), 'utf8'))
+  const project = JSON.parse(fs.readFileSync(path.join(mini, 'project.config.json'), 'utf8'))
   assert.strictEqual(project.appid, 'touristappid')
-  assert.strictEqual(project.compileType, 'miniprogram')
-  assert.ok(app.pages.length >= 8)
-
+  assert.strictEqual(project.setting.urlCheck, false)
+  assert.ok(project.description.indexOf('不校验合法域名') >= 0)
+  assert.deepStrictEqual(app.pages, ['pages/home/home', 'pages/room/room', 'pages/rules/rules'])
+  const config = fs.readFileSync(path.join(mini, 'utils', 'config.js'), 'utf8')
+  assert.ok(config.indexOf('SERVER_BASE') >= 0)
   app.pages.forEach((page) => {
     ;['js', 'json', 'wxml', 'wxss'].forEach((ext) => {
-      const file = path.join(root, page + '.' + ext)
-      assert.ok(fs.existsSync(file), 'missing ' + file)
-      if (ext === 'json') JSON.parse(fs.readFileSync(file, 'utf8'))
-      if (ext === 'wxml') checkWxml(file, fs.readFileSync(file, 'utf8'))
+      const file = path.join(mini, page + '.' + ext)
+      assert.ok(fs.existsSync(file), file)
       if (ext === 'js') execFileSync(process.execPath, ['--check', file])
     })
   })
-  ;['app.js', 'utils/game.js', 'utils/words.js'].forEach((rel) => {
+  ;['app.js', 'utils/api.js', 'utils/config.js'].forEach((rel) => {
+    execFileSync(process.execPath, ['--check', path.join(mini, rel)])
+  })
+  ;['server/index.js', 'server/rules.js', 'server/words.js'].forEach((rel) => {
     execFileSync(process.execPath, ['--check', path.join(root, rel)])
   })
-
-  function walk(dir, out) {
-    fs.readdirSync(dir).forEach((name) => {
-      const full = path.join(dir, name)
-      if (fs.statSync(full).isDirectory()) walk(full, out)
-      else out.push(full)
-    })
-    return out
-  }
-  const files = walk(root, [])
-  const source = files.filter((file) => /\.(js|wxml|json|wxss)$/.test(file))
-    .map((file) => fs.readFileSync(file, 'utf8')).join('\n')
-  assert.ok(source.indexOf('wx.cloud') < 0)
-  assert.ok(source.indexOf('wx.request') < 0)
-  assert.ok(source.indexOf("require('fs')") < 0)
-  assert.ok(source.indexOf("require('assert')") < 0)
-  assert.strictEqual(source.split('touristappid').length - 1, 1)
-
-  const pagesDir = path.join(root, 'pages')
-  fs.readdirSync(pagesDir).forEach((name) => {
-    const js = fs.readFileSync(path.join(pagesDir, name, name + '.js'), 'utf8')
-    if (name === 'deal') {
-      assert.ok(js.indexOf('getDealBrief') >= 0)
-      return
-    }
-    if (name === 'gameover') {
-      assert.ok(js.indexOf('getGameOver') >= 0)
-      assert.ok(js.indexOf('再来一局') >= 0 || fs.readFileSync(path.join(pagesDir, name, name + '.wxml'), 'utf8').indexOf('再来一局') >= 0)
-      return
-    }
-    assert.ok(js.indexOf('getDealBrief') < 0, name)
-    assert.ok(js.indexOf('getGameOver') < 0, name)
-    assert.ok(js.indexOf('getRoster') < 0, name)
-    assert.ok(js.indexOf('civilianWord') < 0, name)
-    assert.ok(js.indexOf('undercoverWord') < 0, name)
-  })
-
-  const rules = fs.readFileSync(path.join(pagesDir, 'rules', 'rules.js'), 'utf8')
-    + fs.readFileSync(path.join(pagesDir, 'rules', 'rules.wxml'), 'utf8')
-  ;['平票', '卧底', '平民', '不能投自己'].forEach((text) => {
-    assert.ok(rules.indexOf(text) >= 0, 'rules missing ' + text)
-  })
-  const deal = fs.readFileSync(path.join(pagesDir, 'deal', 'deal.wxml'), 'utf8')
-  assert.ok(deal.indexOf('查看词语') >= 0)
-  assert.ok(deal.indexOf("phase === 'word'") >= 0)
-  const describe = fs.readFileSync(path.join(pagesDir, 'describe', 'describe.wxml'), 'utf8')
-  assert.ok(describe.indexOf('我口头说过了') >= 0)
+  assert.ok(!fs.existsSync(path.join(mini, 'pages', 'deal')))
+  const blob = ['pages', 'utils', 'app.js', 'app.json', 'project.config.json'].map((rel) => {
+    const full = path.join(mini, rel)
+    if (!fs.statSync(full).isDirectory()) return fs.readFileSync(full, 'utf8')
+    return walk(full)
+  }).join('\n')
+  assert.ok(blob.indexOf('wx.cloud') < 0)
+  assert.ok(blob.indexOf('wx.request') >= 0)
+  const rules = fs.readFileSync(path.join(mini, 'pages', 'rules', 'rules.js'), 'utf8')
+  assert.ok(rules.indexOf('房间号') >= 0)
+  assert.ok(rules.indexOf('平票') >= 0)
 }
 
-function main() {
+function walk(dir) {
+  return fs.readdirSync(dir).map((name) => {
+    const full = path.join(dir, name)
+    if (fs.statSync(full).isDirectory()) return walk(full)
+    return fs.readFileSync(full, 'utf8')
+  }).join('\n')
+}
+
+async function main() {
   testWords()
-  testDeal()
-  testNamesAndCounts()
-  testTableSizes()
-  testCivilianWinAndUndercoverWin()
-  testContinueThenUndercoverWin()
-  testTieThenRevoteThenNobody()
-  testRevoteBreaksTieAndRotates()
-  testRandomTables()
-  testSixPlayerCivilianWin()
+  testPrivacyAndWins()
+  testTieRevote()
+  testRevoteCandidates()
+  testNamesAndSkip()
+  await testHttp()
   testProjectShape()
-  console.log('undercover tests passed (' + words.PAIRS.length + ' word pairs)')
+  console.log('multiplayer undercover tests passed (' + PAIRS.length + ' word pairs)')
 }
 
-main()
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

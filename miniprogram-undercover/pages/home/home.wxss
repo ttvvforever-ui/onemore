@@ -1,36 +1,43 @@
-.pair {
-  display: flex;
-  margin-top: 40rpx;
+.server {
+  margin-top: 28rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 18rpx;
+  background: rgba(232, 93, 76, 0.12);
 }
 
-.pair-card {
-  flex: 1;
-  margin-right: 16rpx;
-  padding: 28rpx 24rpx;
-  border-radius: 24rpx;
-  background: #241e30;
-  border: 2rpx solid rgba(142, 224, 200, 0.2);
+.server-on {
+  background: rgba(142, 224, 200, 0.12);
 }
 
-.pair-card:last-child {
-  margin-right: 0;
-}
-
-.pair-card-uc {
-  border-color: rgba(232, 93, 76, 0.45);
-}
-
-.pair-word {
-  margin-top: 12rpx;
-  font-size: 48rpx;
+.server-label {
+  font-size: 26rpx;
   font-weight: 700;
 }
 
-.pair-note {
-  margin-top: 16rpx;
+.server-url {
+  margin-top: 6rpx;
+  color: #b7adc4;
+  font-size: 24rpx;
+  word-break: break-all;
 }
 
-.foot {
+.section-title {
   margin-top: 36rpx;
-  text-align: center;
+  margin-bottom: 12rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.field {
+  height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: 16rpx;
+  background: #241e30;
+  color: #f7f1e6;
+  font-size: 32rpx;
+}
+
+.code-field {
+  letter-spacing: 8rpx;
+  font-weight: 700;
 }

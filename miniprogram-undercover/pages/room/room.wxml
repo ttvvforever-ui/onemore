@@ -1,0 +1,185 @@
+<view class="page" wx:if="{{!ready}}">
+  <view class="lead">正在进入房间…</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+</view>
+
+<view class="page" wx:if="{{ready && s}}">
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+
+  <block wx:if="{{s.phase === 'lobby'}}">
+    <view class="kicker">把房间号告诉大家</view>
+    <view class="code">{{s.code}}</view>
+    <view class="muted">{{s.count}} / 6 人 · 至少 3 人才能开始</view>
+    <view class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onCopy" aria-role="button">复制房间号</view>
+
+    <view class="person" wx:for="{{s.players}}" wx:key="id">
+      <view class="row">
+        <view class="dot" style="background: {{item.color}};"></view>
+        <view>
+          <view class="person-name">{{item.name}}</view>
+          <view class="muted">{{item.isHost ? '房主' : '玩家'}}{{item.connected ? '' : ' · 掉线'}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{s.you.isHost && s.canStart}}" class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onStart" aria-role="button">开始游戏</view>
+    <view wx:elif="{{s.you.isHost}}" class="banner">还差 {{s.needMore}} 人。人齐了才能开始。</view>
+    <view wx:else class="banner">等待房主开始。人齐之后，房主的手机会出现开始按钮。</view>
+    <view class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onLeave" aria-role="button">离开房间</view>
+  </block>
+
+  <block wx:if="{{s.phase === 'describe'}}">
+    <view class="kicker">第 {{s.round}} 轮 · 描述 {{s.describe.step}} / {{s.describe.total}}</view>
+    <view class="word-card">
+      <view class="kicker">只有你能看见</view>
+      <view class="secret">{{s.you.word}}</view>
+    </view>
+    <view class="alive">
+      <view class="alive-chip" wx:for="{{s.players}}" wx:key="id">
+        <view class="dot" style="background: {{item.color}};"></view>
+        <text>{{item.name}}{{item.alive ? '' : '·出局'}}</text>
+      </view>
+    </view>
+
+    <block wx:if="{{s.describe.previous.length}}">
+      <view class="section-title">已经说过</view>
+      <view class="quote" wx:for="{{s.describe.previous}}" wx:key="id">
+        <view class="row">
+          <view class="dot" style="background: {{item.color}};"></view>
+          <view class="quote-name">{{item.name}}</view>
+        </view>
+        <view class="quote-text">{{item.text}}</view>
+      </view>
+    </block>
+
+    <block wx:if="{{s.describe.youAreUp}}">
+      <view class="section-title">轮到你描述</view>
+      <view class="muted">说一句提示，不要把词打出来。</view>
+      <textarea
+        class="editor"
+        value="{{draft}}"
+        maxlength="40"
+        placeholder="写一句描述"
+        placeholder-class="ph"
+        bindinput="onDraft"
+        adjust-position="{{true}}"
+        cursor-spacing="120"
+      />
+      <view class="muted count">{{count}} / 40</view>
+      <view class="btn btn-primary" hover-class="btn-hover" hover-stay-time="80" bindtap="onDescribe" aria-role="button">提交这段描述</view>
+      <view class="btn btn-soft" hover-class="btn-hover" hover-stay-time="80" bindtap="onSpoken" aria-role="button">我口头说过了</view>
+    </block>
+    <block wx:else>
+      <view class="banner">等待 {{s.describe.currentName}} 在自己的手机上描述。</view>
+      <view wx:if="{{!s.describe.currentConnected}}" class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onSkipDescribe" aria-role="button">对方掉线了，跳过</view>
+    </block>
+  </block>
+
+  <block wx:if="{{s.phase === 'vote'}}">
+    <view class="kicker">第 {{s.round}} 轮 · 投票 {{s.vote.votedCount}} / {{s.vote.needCount}}{{s.vote.isRevote ? ' · 平票再投' : ''}}</view>
+    <view class="word-card">
+      <view class="kicker">你的词</view>
+      <view class="secret secret-sm">{{s.you.word}}</view>
+    </view>
+    <view wx:if="{{s.vote.isRevote}}" class="banner">只投刚才并列的人。再平票就没有人出局。</view>
+
+    <block wx:if="{{s.vote.descriptions.length}}">
+      <view class="section-title">本轮描述</view>
+      <view class="quote" wx:for="{{s.vote.descriptions}}" wx:key="id">
+        <view class="quote-name">{{item.name}}</view>
+        <view class="quote-text">{{item.text}}</view>
+      </view>
+    </block>
+
+    <block wx:if="{{s.you.alive && !s.vote.youVoted}}">
+      <view class="section-title">投出最可疑的人</view>
+      <view class="choice" wx:for="{{s.vote.candidates}}" wx:key="id" data-id="{{item.id}}" bindtap="onVote" hover-class="choice-hover" aria-role="button">
+        <view class="dot" style="background: {{item.color}};"></view>
+        <text>{{item.name}}</text>
+      </view>
+    </block>
+    <view wx:if="{{s.you.alive && s.vote.youVoted}}" class="banner">你已投票。等其他人投完，手机会一起出结果。</view>
+    <view wx:if="{{!s.you.alive}}" class="banner">你已经出局，可以看大家投票。</view>
+    <view wx:if="{{s.vote.canSkipOffline}}" class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onSkipVotes" aria-role="button">掉线的人不再投票</view>
+  </block>
+
+  <block wx:if="{{s.phase === 'revote_wait'}}">
+    <view class="kicker">第 {{s.round}} 轮</view>
+    <view class="h2">平票了</view>
+    <view class="lead">{{s.result.leaderNames}} 票数相同。再投一次，仍然平票就没人出局。</view>
+    <view class="tally" wx:for="{{s.result.tally}}" wx:key="id">
+      <view class="row">
+        <view class="dot" style="background: {{item.color}};"></view>
+        <text class="tally-name">{{item.name}}</text>
+      </view>
+      <text class="tally-votes">{{item.votes}} 票</text>
+    </view>
+    <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onRevote" aria-role="button">再投一次</view>
+  </block>
+
+  <block wx:if="{{s.phase === 'result'}}">
+    <view class="kicker">第 {{s.round}} 轮 · 结果</view>
+    <block wx:if="{{s.result.type === 'eliminate'}}">
+      <view class="muted hand-label">出局</view>
+      <view class="who">{{s.result.name}}</view>
+      <view class="stamp {{s.result.role === 'undercover' ? 'stamp-under' : 'stamp-civil'}}">{{s.result.roleLabel}}</view>
+      <view class="lead result-lead" wx:if="{{s.result.winner === 'civilian'}}">卧底已经被找出来了。</view>
+      <view class="lead result-lead" wx:elif="{{s.result.winner === 'undercover'}}">平民人数已经不多于卧底。</view>
+      <view class="lead result-lead" wx:else>身份已公开。词语仍只在各自手机上。</view>
+    </block>
+    <block wx:else>
+      <view class="h2">没有人出局</view>
+      <view class="stamp stamp-tie">平票</view>
+      <view class="lead result-lead">再投一次还是平票。</view>
+    </block>
+    <view class="section-title">得票</view>
+    <view class="tally {{item.out ? 'tally-out' : ''}}" wx:for="{{s.result.tally}}" wx:key="id">
+      <view class="row">
+        <view class="dot" style="background: {{item.color}};"></view>
+        <text class="tally-name">{{item.name}}</text>
+      </view>
+      <text class="tally-votes">{{item.votes}} 票</text>
+    </view>
+    <view wx:if="{{s.you.isHost}}" class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onContinue" aria-role="button">{{s.result.winner ? '查看胜负' : '下一轮'}}</view>
+    <view wx:else class="banner">等待房主继续。</view>
+  </block>
+
+  <block wx:if="{{s.phase === 'gameover'}}">
+    <view class="kicker">共 {{s.gameover.round}} 轮</view>
+    <view class="h1 {{s.gameover.winner === 'undercover' ? 'title-uc' : 'title-civil'}}">{{s.gameover.title}}</view>
+    <view class="lead">{{s.gameover.reason}}</view>
+    <view class="pair">
+      <view class="pair-card">
+        <view class="kicker">平民的词</view>
+        <view class="pair-word">{{s.gameover.civilianWord}}</view>
+      </view>
+      <view class="pair-card pair-card-uc">
+        <view class="kicker">卧底的词</view>
+        <view class="pair-word">{{s.gameover.undercoverWord}}</view>
+      </view>
+    </view>
+    <view class="section-title">身份公布</view>
+    <view class="person {{item.role === 'undercover' ? 'person-uc' : ''}}" wx:for="{{s.players}}" wx:key="id">
+      <view class="row">
+        <view class="dot" style="background: {{item.color}};"></view>
+        <view>
+          <view class="person-name">{{item.name}}</view>
+          <view class="muted">{{item.alive ? '留到最后' : '已出局'}}</view>
+        </view>
+      </view>
+      <view class="person-meta">
+        <view class="person-role">{{item.roleLabel}}</view>
+        <view class="person-word">{{item.word}}</view>
+      </view>
+    </view>
+    <view wx:if="{{s.you.isHost}}" class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onAgain" aria-role="button">再来一局</view>
+    <view wx:else class="banner">想再玩一局，等房主点。</view>
+    <view class="btn btn-ghost" hover-class="btn-hover" hover-stay-time="80" bindtap="onHome" aria-role="button">回首页</view>
+  </block>
+</view>
+
+<view class="page" wx:if="{{ready && !s}}">
+  <view class="h2">进不去这个房间</view>
+  <view class="lead">{{error || '房间已经没了'}}</view>
+  <view class="btn btn-primary" hover-class="btn-hover" hover-stay-time="80" bindtap="onHome" aria-role="button">回首页</view>
+</view>
