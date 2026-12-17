@@ -7,6 +7,10 @@ const { createStore } = require('./rules')
 const POLL_MS = 20000
 
 function listen(port, host) {
+  const bindHost = host || '0.0.0.0'
+  if (String(bindHost).indexOf(':') !== -1) {
+    return Promise.reject(new Error('IPv6 is not supported'))
+  }
   const store = createStore()
   const waiters = []
   const server = http.createServer((req, res) => {
@@ -15,8 +19,16 @@ function listen(port, host) {
       send(res, 400, { error: err && err.message === 'json' ? '请求格式不对' : '请求失败' })
     })
   })
-  return new Promise((resolve) => {
-    server.listen(port, host, () => resolve(server))
+  return new Promise((resolve, reject) => {
+    server.listen({ port: port, host: bindHost }, () => {
+      const addr = server.address()
+      if (!addr || addr.family === 'IPv6' || addr.family === 6) {
+        server.close(() => reject(new Error('IPv6 is not supported')))
+        return
+      }
+      resolve(server)
+    })
+    server.on('error', reject)
   })
 }
 
@@ -177,13 +189,27 @@ function poll(req, res, store, waiters, url) {
   })
 }
 
+function isDottedIPv4(address) {
+  if (!address || address.indexOf(':') !== -1) return false
+  const parts = address.split('.')
+  if (parts.length !== 4) return false
+  for (let i = 0; i < parts.length; i += 1) {
+    if (!/^\d{1,3}$/.test(parts[i])) return false
+    const n = Number(parts[i])
+    if (n > 255) return false
+  }
+  return true
+}
+
 function lanUrls(port) {
   const urls = []
   const nets = os.networkInterfaces()
   Object.keys(nets).forEach((name) => {
     ;(nets[name] || []).forEach((net) => {
-      const v4 = net.family === 'IPv4' || net.family === 4
-      if (v4 && !net.internal) urls.push('http://' + net.address + ':' + port)
+      if (!net || net.internal) return
+      if (net.family !== 'IPv4' && net.family !== 4) return
+      if (!isDottedIPv4(net.address)) return
+      urls.push('http://' + net.address + ':' + port)
     })
   })
   return urls

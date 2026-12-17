@@ -15,7 +15,7 @@
    node server/index.js
    ```
 
-   终端会打印「手机用这个」的地址，例如 `http://192.168.1.8:8787`。
+   终端会打印一行 IPv4 地址，形如 `手机用这个  http://192.168.1.8:8787`。没有 IPv6。
 
 2. 把那个地址写进 `miniprogram-undercover/utils/config.js` 的 `SERVER_BASE`。模拟器单独玩可以用 `http://127.0.0.1:8787`；真机不能用 127.0.0.1。
 
