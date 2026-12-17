@@ -1,0 +1,157 @@
+page {
+  background: #16131f;
+  color: #f7f1e6;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 30rpx;
+  line-height: 1.5;
+}
+
+view,
+text,
+input,
+textarea {
+  box-sizing: border-box;
+}
+
+.page {
+  min-height: 100vh;
+  padding: 32rpx 36rpx 48rpx;
+  padding-bottom: calc(48rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.kicker {
+  color: #e8b86d;
+  font-size: 24rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.h1 {
+  margin-top: 12rpx;
+  font-size: 68rpx;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.h2 {
+  font-size: 48rpx;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.lead {
+  margin-top: 16rpx;
+  color: #d9d0e4;
+  font-size: 30rpx;
+}
+
+.muted {
+  color: #b7adc4;
+  font-size: 26rpx;
+}
+
+.card {
+  background: #241e30;
+  border: 2rpx solid rgba(232, 184, 109, 0.16);
+  border-radius: 28rpx;
+  padding: 32rpx;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96rpx;
+  margin-top: 24rpx;
+  padding: 20rpx 28rpx;
+  border-radius: 20rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  text-align: center;
+}
+
+.btn-primary {
+  background: #e8b86d;
+  color: #1a1225;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: #f7f1e6;
+  border: 2rpx solid rgba(247, 241, 230, 0.28);
+}
+
+.btn-soft {
+  background: #2c263b;
+  color: #f7f1e6;
+}
+
+.btn-gap {
+  margin-top: 48rpx;
+}
+
+.btn-hover {
+  opacity: 0.82;
+}
+
+.who {
+  margin: 8rpx 0 20rpx;
+  font-size: 64rpx;
+  font-weight: 700;
+  line-height: 1.25;
+  word-break: break-all;
+}
+
+.dot {
+  width: 20rpx;
+  height: 20rpx;
+  margin-right: 12rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.banner {
+  margin-top: 24rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 18rpx;
+  background: rgba(232, 184, 109, 0.12);
+  color: #f3e0b8;
+  font-size: 26rpx;
+}
+
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 160rpx;
+  margin-top: 20rpx;
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+}
+
+.stamp-under {
+  background: rgba(232, 93, 76, 0.2);
+  color: #ffb0a6;
+}
+
+.stamp-civil {
+  background: rgba(142, 224, 200, 0.16);
+  color: #8ee0c8;
+}
+
+.stamp-tie {
+  background: rgba(183, 173, 196, 0.16);
+  color: #d9d0e4;
+}
+
+.ph {
+  color: #a99eb8;
+}

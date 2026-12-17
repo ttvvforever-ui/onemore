@@ -1,0 +1,18 @@
+<view class="page">
+  <view class="kicker">每人一台手机</view>
+  <view class="h2">怎么玩</view>
+  <view class="lead">谁是卧底。房主发房间号，大家各自加入。</view>
+
+  <block wx:for="{{steps}}" wx:key="title">
+    <view class="step">
+      <view class="step-no">{{index + 1}}</view>
+      <view class="step-main">
+        <view class="step-title">{{item.title}}</view>
+        <view class="muted">{{item.body}}</view>
+      </view>
+    </view>
+  </block>
+
+  <view class="muted rule-note">没有白板。关掉小程序后，可以用同一个房间号回到刚才的房间。</view>
+  <view class="btn btn-primary btn-gap" hover-class="btn-hover" hover-stay-time="80" bindtap="onStart" aria-role="button">返回</view>
+</view>

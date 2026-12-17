@@ -1,0 +1,21 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/room/room",
+    "pages/rules/rules"
+  ],
+  "networkTimeout": {
+    "request": 30000
+  },
+  "window": {
+    "navigationBarBackgroundColor": "#16131f",
+    "navigationBarTitleText": "谁是卧底",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#16131f",
+    "backgroundColorTop": "#16131f",
+    "backgroundColorBottom": "#16131f",
+    "backgroundTextStyle": "light"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

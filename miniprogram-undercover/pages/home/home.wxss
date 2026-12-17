@@ -1,0 +1,43 @@
+.server {
+  margin-top: 28rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 18rpx;
+  background: rgba(232, 93, 76, 0.12);
+}
+
+.server-on {
+  background: rgba(142, 224, 200, 0.12);
+}
+
+.server-label {
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.server-url {
+  margin-top: 6rpx;
+  color: #b7adc4;
+  font-size: 24rpx;
+  word-break: break-all;
+}
+
+.section-title {
+  margin-top: 36rpx;
+  margin-bottom: 12rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.field {
+  height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: 16rpx;
+  background: #241e30;
+  color: #f7f1e6;
+  font-size: 32rpx;
+}
+
+.code-field {
+  letter-spacing: 8rpx;
+  font-weight: 700;
+}
