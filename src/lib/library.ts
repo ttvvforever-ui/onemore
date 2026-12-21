@@ -67,10 +67,32 @@ function mapItem(row: Row): LibraryItem {
   };
 }
 
+async function adoptSharedLibrary(stage: Viewer["stage"]): Promise<void> {
+  const shared = await sql<Row>(
+    `select 1 as present from subjects where owner = 'shared' and stage = $1
+     union all
+     select 1 as present from items where owner = 'shared' and stage = $1
+     limit 1`,
+    [stage],
+  );
+  if (shared.length > 0) return;
+  const owners = await sql<{ owner: string }>(
+    `select owner from subjects where stage = $1 and owner <> 'shared'
+     union
+     select owner from items where stage = $1 and owner <> 'shared'`,
+    [stage],
+  );
+  if (owners.length !== 1) return;
+  const previous = owners[0].owner;
+  await sql("update items set owner = 'shared' where owner = $1 and stage = $2", [previous, stage]);
+  await sql("update subjects set owner = 'shared' where owner = $1 and stage = $2", [previous, stage]);
+}
+
 export async function listLibrary(
   viewer: Viewer,
   filters: { subjectId: string | null; q: string | null },
 ): Promise<LibrarySnapshot> {
+  await adoptSharedLibrary(viewer.stage);
   const subjectFilter = parseOptionalSubjectId(filters.subjectId);
   if (!subjectFilter.ok) throw new LibraryError(400, subjectFilter.error);
   const query = parseQuery(filters.q);
@@ -129,6 +151,7 @@ async function countRows(sqlText: string, viewer: Viewer): Promise<number> {
 }
 
 export async function createSubject(viewer: Viewer, name: string): Promise<Subject> {
+  await adoptSharedLibrary(viewer.stage);
   if ((await countRows("select count(*)::int as count from subjects where owner = $1 and stage = $2", viewer)) >= SUBJECT_LIMIT) {
     throw new LibraryError(400, "科目太多了，先整理一下再添加。");
   }
@@ -147,6 +170,7 @@ export async function createSubject(viewer: Viewer, name: string): Promise<Subje
 }
 
 export async function renameSubject(viewer: Viewer, id: string, name: string): Promise<Subject> {
+  await adoptSharedLibrary(viewer.stage);
   const subjectId = parseSubjectId(id);
   if (!subjectId.ok) throw new LibraryError(404, "找不到这个科目");
   const taken = await sql<Row>(
@@ -170,6 +194,7 @@ export async function renameSubject(viewer: Viewer, id: string, name: string): P
 }
 
 export async function deleteSubject(viewer: Viewer, id: string): Promise<void> {
+  await adoptSharedLibrary(viewer.stage);
   const subjectId = parseSubjectId(id);
   if (!subjectId.ok) throw new LibraryError(404, "找不到这个科目");
   const rows = await sql<Row>(
@@ -189,6 +214,7 @@ export async function deleteSubject(viewer: Viewer, id: string): Promise<void> {
 const ITEM_RETURNING = `id, subject_id, title, kind, body, tags, created_at, updated_at`;
 
 export async function createItem(viewer: Viewer, input: ItemInput): Promise<LibraryItem> {
+  await adoptSharedLibrary(viewer.stage);
   if ((await countRows("select count(*)::int as count from items where owner = $1 and stage = $2", viewer)) >= ITEM_LIMIT) {
     throw new LibraryError(400, "资料太多了，先删除一些再添加。");
   }
@@ -219,6 +245,7 @@ export async function createItem(viewer: Viewer, input: ItemInput): Promise<Libr
 }
 
 export async function updateItem(viewer: Viewer, id: string, input: ItemInput): Promise<LibraryItem> {
+  await adoptSharedLibrary(viewer.stage);
   const itemId = parseSubjectId(id);
   if (!itemId.ok) throw new LibraryError(404, "找不到这份资料");
   const existing = await sql<Row>(
@@ -265,6 +292,7 @@ export async function updateItem(viewer: Viewer, id: string, input: ItemInput): 
 }
 
 export async function deleteItem(viewer: Viewer, id: string): Promise<void> {
+  await adoptSharedLibrary(viewer.stage);
   const itemId = parseSubjectId(id);
   if (!itemId.ok) throw new LibraryError(404, "找不到这份资料");
   const rows = await sql<Row>(

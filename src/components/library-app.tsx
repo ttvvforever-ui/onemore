@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import type { ItemInput, ItemKind, LibraryItem, LibrarySnapshot, Subject, ViewerInfo } from "@/lib/types";
+import type { ItemInput, ItemKind, LibraryItem, LibrarySnapshot, Subject } from "@/lib/types";
 import { parseItem, parseSubjectName, safeHref } from "@/lib/validate";
 
 type Panel =
@@ -25,9 +25,27 @@ function formatTime(iso: string): string {
   return timeFormat.format(date);
 }
 
-function viewerLabel(viewer: ViewerInfo): string {
-  if (viewer.kind === "key") return `密钥 · ${viewer.name.trim() || "未命名密钥"}`;
-  return viewer.name.trim() || "已登录";
+function filterSnapshot(full: LibrarySnapshot, subjectId: string | null, query: string): LibrarySnapshot {
+  const needle = query.trim().toLocaleLowerCase("zh-CN");
+  const items = full.items.filter((item) => {
+    if (subjectId && item.subjectId !== subjectId) return false;
+    if (needle === "") return true;
+    const haystack = [item.title, item.body, ...item.tags].join("\n").toLocaleLowerCase("zh-CN");
+    return haystack.includes(needle);
+  });
+  return { subjects: full.subjects, items, truncated: false };
+}
+
+async function readCachedLibrary(): Promise<LibrarySnapshot | null> {
+  if (!("caches" in window)) return null;
+  const cached = (await caches.match("/api/library?", { ignoreVary: true }))
+    ?? (await caches.match("/api/library", { ignoreVary: true }));
+  if (!cached) return null;
+  try {
+    return (await cached.json()) as LibrarySnapshot;
+  } catch {
+    return null;
+  }
 }
 
 async function errorMessage(response: Response): Promise<string> {
@@ -67,14 +85,13 @@ function excerpt(item: LibraryItem): string {
 }
 
 export function LibraryApp() {
-  const [viewer, setViewer] = useState<ViewerInfo | null>(null);
   const [snapshot, setSnapshot] = useState<LibrarySnapshot | null>(null);
+  const [offline, setOffline] = useState(false);
   const [subjectId, setSubjectId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [version, setVersion] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [signedOut, setSignedOut] = useState(false);
   const [panel, setPanel] = useState<Panel>({ type: "none" });
   const [active, setActive] = useState<LibraryItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,18 +102,19 @@ export function LibraryApp() {
   const [confirmItem, setConfirmItem] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const response = await fetch("/api/me", { cache: "no-store", signal: controller.signal });
-        if (!response.ok) return;
-        const body = (await response.json()) as ViewerInfo;
-        if (body.kind === "person" || body.kind === "key") setViewer(body);
-      } catch {
-        /* The library request reports a signed-out state. */
-      }
-    })();
-    return () => controller.abort();
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js");
+    const sync = () => {
+      const next = !navigator.onLine;
+      setOffline(next);
+      if (!next) setVersion((value) => value + 1);
+    };
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    setOffline(!navigator.onLine);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
   }, []);
 
   useEffect(() => {
@@ -113,10 +131,6 @@ export function LibraryApp() {
             cache: "no-store",
             signal: controller.signal,
           });
-          if (response.status === 401) {
-            setSignedOut(true);
-            return;
-          }
           if (!response.ok) {
             setLoadError(await errorMessage(response));
             return;
@@ -125,9 +139,17 @@ export function LibraryApp() {
           if (controller.signal.aborted) return;
           setSnapshot(data);
           setLoadError(null);
-          setSignedOut(false);
+          setOffline(!navigator.onLine);
+          if (subjectId || query.trim()) void fetch("/api/library?", { cache: "no-store" });
         } catch (error) {
           if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) return;
+          const cached = await readCachedLibrary();
+          if (cached && !controller.signal.aborted) {
+            setSnapshot(filterSnapshot(cached, subjectId, query));
+            setOffline(true);
+            setLoadError(null);
+            return;
+          }
           setLoadError("读取失败，请重试。");
         } finally {
           if (!controller.signal.aborted) setLoading(false);
@@ -159,6 +181,10 @@ export function LibraryApp() {
 
   async function addSubject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (offline) {
+      setSubjectError("现在没有网络，无法保存。");
+      return;
+    }
     const form = event.currentTarget;
     const name = parseSubjectName(new FormData(form).get("name"));
     if (!name.ok) {
@@ -186,6 +212,10 @@ export function LibraryApp() {
 
   async function saveRename() {
     if (!selected) return;
+    if (offline) {
+      setSubjectError("现在没有网络，无法保存。");
+      return;
+    }
     const name = parseSubjectName(renameValue);
     if (!name.ok) {
       setSubjectError(name.error);
@@ -210,6 +240,10 @@ export function LibraryApp() {
 
   async function removeSubject() {
     if (!selected) return;
+    if (offline) {
+      setSubjectError("现在没有网络，无法保存。");
+      return;
+    }
     setBusy(true);
     setSubjectError(null);
     try {
@@ -232,6 +266,7 @@ export function LibraryApp() {
   }
 
   async function saveItem(input: ItemInput, id: string | null): Promise<string | null> {
+    if (offline) return "现在没有网络，无法保存。";
     setBusy(true);
     try {
       const response = await sendJson(id ? `/api/items/${id}` : "/api/items", id ? "PATCH" : "POST", input);
@@ -250,6 +285,10 @@ export function LibraryApp() {
 
   async function removeItem() {
     if (!active) return;
+    if (offline) {
+      setLoadError("现在没有网络，无法保存。");
+      return;
+    }
     setBusy(true);
     try {
       const response = await sendJson(`/api/items/${active.id}`, "DELETE");
@@ -264,15 +303,6 @@ export function LibraryApp() {
     } finally {
       setBusy(false);
     }
-  }
-
-  if (signedOut) {
-    return (
-      <main className="signed-out">
-        <h1>资料库</h1>
-        <p>这份资料库只对登录后的主人开放。请通过 Cursor 打开。</p>
-      </main>
-    );
   }
 
   const heading = selected ? selected.name : "全部资料";
@@ -441,8 +471,13 @@ export function LibraryApp() {
       <div className="main">
         <header className="topbar">
           <h1>资料库</h1>
-          {viewer ? <p className="viewer">{viewerLabel(viewer)}</p> : null}
+          <p className="viewer">打开这个链接的人看到同一份资料</p>
         </header>
+        {offline ? (
+          <div className="banner" role="status">
+            <span>当前没有网络。下面是上次打开时保存的资料，只能阅读。添加和修改需要重新联网。</span>
+          </div>
+        ) : null}
         {loadError ? (
           <div className="banner" role="alert">
             <span>{loadError}</span>
