@@ -1,0 +1,16 @@
+{
+  "success": true,
+  "reason": "all waypoints reached",
+  "planner": "deterministic_fallback",
+  "llm_used": false,
+  "waypoints_reached": 3,
+  "waypoints_total": 3,
+  "max_tracking_error_m": 3.8976966701561926,
+  "duration_s": 28.735389391000012,
+  "artifacts": {
+    "log": "/agent/repos/onemore/artifacts/runtime/closed_loop.jsonl",
+    "plan": "/agent/repos/onemore/artifacts/runtime/plan.json",
+    "plot": "/agent/repos/onemore/artifacts/runtime/flight_track.png",
+    "depth": "/agent/repos/onemore/artifacts/runtime/depth_summary.json"
+  }
+}
