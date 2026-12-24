@@ -1,0 +1,33 @@
+{
+  "mission_text": "Take off to 3 meters, fly 4 meters north, then 3 meters east, and land.",
+  "planner": "deterministic_fallback",
+  "waypoints": [
+    {
+      "north_m": 0.0,
+      "east_m": 0.0,
+      "down_m": -3.0,
+      "yaw_deg": 0.0,
+      "hold_s": 1.0,
+      "label": "takeoff"
+    },
+    {
+      "north_m": 4.0,
+      "east_m": 0.0,
+      "down_m": -3.0,
+      "yaw_deg": 0.0,
+      "hold_s": 1.0,
+      "label": "north_4m"
+    },
+    {
+      "north_m": 4.0,
+      "east_m": 3.0,
+      "down_m": -3.0,
+      "yaw_deg": 90.0,
+      "hold_s": 1.0,
+      "label": "east_3m"
+    }
+  ],
+  "land_at_end": true,
+  "notes": "Deterministic fallback planner. Set LLM_API_KEY or OPENAI_API_KEY to run the language-model planner. Start pose NED=(-0.01,0.01,0.30).",
+  "raw_response": ""
+}

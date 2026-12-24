@@ -1,0 +1,51 @@
+<?xml version="1.0" ?>
+<!--
+  Gazebo Classic world for PX4 1.13.3.
+  Coordinates are Gazebo ENU: x East, y North, z Up.
+  Boxes match the simulated depth-camera obstacle list in NED
+  (north=8, east=0) and (north=4, east=6).
+-->
+<sdf version="1.6">
+  <world name="default">
+    <physics name="default_physics" default="0" type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <include>
+      <uri>model://sun</uri>
+    </include>
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+    <include>
+      <uri>model://asphalt_plane</uri>
+    </include>
+    <model name="obstacle_north">
+      <static>true</static>
+      <pose>0 8 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>1.2 1.2 3.0</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>1.2 1.2 3.0</size></box></geometry>
+          <material><script><name>Gazebo/Red</name></script></material>
+        </visual>
+      </link>
+    </model>
+    <model name="obstacle_east">
+      <static>true</static>
+      <pose>6 4 1.0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><box><size>1.0 1.0 2.0</size></box></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><box><size>1.0 1.0 2.0</size></box></geometry>
+          <material><script><name>Gazebo/Orange</name></script></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

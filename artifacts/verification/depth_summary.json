@@ -1,0 +1,9 @@
+{
+  "source": "simulated_depth",
+  "min_range_m": 6.495334177761273,
+  "mean_range_m": 11.772194249266336,
+  "valid_fraction": 1.0,
+  "width": 84,
+  "height": 48,
+  "notes": ""
+}
